@@ -1,23 +1,23 @@
 {
   "info": {
     "name": "Evaluación Backend SENA",
-    "description": "Colección para autenticación, gestión de personal y reportes. Las URLs de producción quedan pendientes de completar cuando los servicios estén desplegados en Render.",
+    "description": "Colección para autenticación, gestión de personal y reportes desplegados en Render.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "auth_url",
-      "value": "https://AUTH-URL-PENDIENTE.onrender.com",
+      "value": "https://srv-autenticacion-gpsd.onrender.com",
       "type": "string"
     },
     {
       "key": "gestion_url",
-      "value": "https://GESTION-URL-PENDIENTE.onrender.com",
+      "value": "https://srv-gestion-24jp.onrender.com",
       "type": "string"
     },
     {
       "key": "reportes_url",
-      "value": "https://REPORTES-URL-PENDIENTE.onrender.com",
+      "value": "https://srv-reportes-sq06.onrender.com",
       "type": "string"
     },
     {

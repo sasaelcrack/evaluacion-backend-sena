@@ -6,11 +6,11 @@ Backend organizado en tres microservicios independientes de Node.js 20.12 o supe
 
 | Servicio | Rama | Puerto local | Plataforma | URL de producción |
 |---|---|---:|---|---|
-| Gestión de personal | `srv-gestion` | 3000 | Render Web Service | Pendiente de despliegue |
-| Autenticación | `srv-autenticacion` | 3001 | Render Web Service | Pendiente de despliegue |
-| Reportes | `srv-reportes` | 3002 | Render Web Service | Pendiente de despliegue |
+| Gestión de personal | `srv-gestion` | 3000 | Render Web Service | https://srv-gestion-24jp.onrender.com |
+| Autenticación | `srv-autenticacion` | 3001 | Render Web Service | https://srv-autenticacion-gpsd.onrender.com |
+| Reportes | `srv-reportes` | 3002 | Render Web Service | https://srv-reportes-sq06.onrender.com |
 
-No se han inventado dominios de Render. Cuando crees cada servicio, actualiza las URLs en esta tabla, las variables de entorno y el ambiente de producción de Postman.
+Los tres servicios están desplegados en Render. Las URLs se registran en esta tabla y en la colección de Postman.
 
 ```mermaid
 flowchart LR
@@ -187,6 +187,6 @@ Los errores JSON usan `{ "error": "mensaje", "detalles": [] }`. El reporte se ge
 
 ## Postman y evidencias
 
-Importa `postman/evaluacion-backend-sena.postman_collection.json`. La colección usa variables para autenticación, gestión, reportes y token. Como Render aún no está desplegado, las URLs de producción aparecen como marcadores pendientes; reemplázalas por los dominios reales. `postman/local.postman_environment.json` contiene direcciones locales.
+Importa `postman/evaluacion-backend-sena.postman_collection.json`. La colección usa variables para autenticación, gestión, reportes y token, con las URLs públicas de Render configuradas. `postman/local.postman_environment.json` contiene direcciones locales.
 
-`docs/evidencias/` y `docs/reporte_ejemplo.pdf` son espacios reservados para capturas y el reporte que agregarás. Incluye evidencias sin contraseñas, códigos, tokens ni claves.
+`docs/evidencias/` contiene capturas de despliegues, autenticación, recursos, errores y generación del reporte. `docs/reporte_ejemplo.pdf` es un PDF descargado del servicio de reportes desplegado. No incluyas contraseñas, códigos, tokens ni claves en las evidencias.
