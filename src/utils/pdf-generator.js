@@ -6,9 +6,17 @@ function valueOr(value, fallback = 'Sin dato') {
 }
 function formatBirthDate(value) {
   if (!value) return 'Sin dato';
-  const date = value instanceof Date ? value : new Date(`${String(value).slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(date.valueOf())) return String(value);
-  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'long', timeZone: 'America/Bogota' }).format(date);
+  const dateString = value instanceof Date
+    ? value.toISOString().slice(0, 10)
+    : String(value).slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString);
+  if (!match) return String(value);
+
+  const [, year, month, day] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), 12));
+  if (date.toISOString().slice(0, 10) !== dateString) return String(value);
+
+  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'long', timeZone: 'UTC' }).format(date);
 }
 function calculateAge(value) {
   if (!value) return 'Sin dato';
