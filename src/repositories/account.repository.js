@@ -117,6 +117,12 @@ async function createOAuthCode(accountId, codeHash, ttlSeconds) {
   await sql`INSERT INTO authentication.oauth_codigo (cuenta_id, codigo_hash, expira_en)
     VALUES (${accountId}, ${codeHash}, NOW() + (${ttlSeconds} * INTERVAL '1 second'))`;
 }
+async function hasActiveOAuthCode(codeHash) {
+  const sql = getDatabase();
+  const rows = await sql`SELECT 1 FROM authentication.oauth_codigo
+    WHERE codigo_hash = ${codeHash} AND usado_en IS NULL AND expira_en > NOW() LIMIT 1`;
+  return Boolean(rows[0]);
+}
 async function consumeOAuthCode(codeHash) {
   const sql = getDatabase();
   const rows = await sql`UPDATE authentication.oauth_codigo SET usado_en = NOW()
@@ -127,4 +133,4 @@ async function consumeOAuthCode(codeHash) {
 
 module.exports = { register, findForLogin, findPublicById, findByEmail, replaceVerification,
   verifyCodeForEmail, verifyLink, findOAuthIdentity, linkOAuthIdentity, createState,
-  consumeState, createOAuthCode, consumeOAuthCode };
+  consumeState, createOAuthCode, hasActiveOAuthCode, consumeOAuthCode };

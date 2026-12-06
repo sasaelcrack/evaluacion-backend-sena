@@ -9,6 +9,13 @@ const { getStrategy } = require('../strategies/strategy.registry');
 
 function digest(value) { return crypto.createHash('sha256').update(value).digest('hex'); }
 function randomSecret() { return crypto.randomBytes(32).toString('base64url'); }
+function oauthCode(provider, state) {
+  if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET no está configurado.');
+  return crypto.createHmac('sha256', process.env.JWT_SECRET)
+    .update(`oauth-code:${provider}:${state}`)
+    .digest('base64url');
+}
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 function ttl(name, fallback, max) {
   const parsed = Number(process.env[name] || fallback);
   if (!Number.isInteger(parsed) || parsed < 1) return fallback;
@@ -89,13 +96,22 @@ async function finishOAuth(provider, query) {
   const state = query.state;
   if (typeof state !== 'string' || !state) throw new AppError(400, 'El state OAuth es inválido o venció.');
   const stateUsed = await repository.consumeState(provider, digest(state));
-  if (!stateUsed) throw new AppError(400, 'El state OAuth es inválido, usado o vencido.');
+  if (!stateUsed) {
+    // Providers or browsers may retry the same callback. Reuse its pending
+    // one-time code instead of turning an already completed login into an error.
+    const repeatedCode = oauthCode(provider, state);
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      if (await repository.hasActiveOAuthCode(digest(repeatedCode))) return safeRedirect(repeatedCode);
+      await wait(100);
+    }
+    throw new AppError(400, 'El state OAuth es inválido, usado o vencido.');
+  }
   if (query.error) throw new AppError(400, query.error === 'access_denied' ? 'La autenticación fue cancelada.' : 'El proveedor rechazó la autenticación.');
   if (typeof query.code !== 'string' || !query.code) throw new AppError(400, 'El proveedor no entregó un código de autorización.');
 
   const identity = await getStrategy(provider).authenticate(query.code);
   const linked = await repository.linkOAuthIdentity(provider, identity.subject, identity.email, identity.name);
-  const oneTimeCode = randomSecret();
+  const oneTimeCode = oauthCode(provider, state);
   await repository.createOAuthCode(linked.id, digest(oneTimeCode), ttl('OAUTH_CODE_TTL_SECONDS', 300, 300));
   return safeRedirect(oneTimeCode);
 }
