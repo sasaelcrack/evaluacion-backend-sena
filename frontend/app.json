@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Personal SENA",
+    "slug": "personal-sena",
+    "scheme": "personalsena",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#f4f7fb"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {},
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Personal SENA"
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}
