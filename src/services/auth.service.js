@@ -9,6 +9,8 @@ const { getStrategy } = require('../strategies/strategy.registry');
 
 function digest(value) { return crypto.createHash('sha256').update(value).digest('hex'); }
 function randomSecret() { return crypto.randomBytes(32).toString('base64url'); }
+// El correo usa un codigo corto que la persona pueda escribir.
+function verificationCode() { return String(crypto.randomInt(100000, 1000000)); }
 function oauthCode(provider, state) {
   if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET no está configurado.');
   return crypto.createHmac('sha256', process.env.JWT_SECRET)
@@ -40,7 +42,7 @@ async function deliverVerification(account, code) {
 async function register(data) {
   const account = new Cuenta(data);
   const { hash, salt } = await hashPassword(account.password);
-  const code = randomSecret();
+  const code = verificationCode();
   const created = await repository.register(account, hash, salt, digest(code), ttl('VERIFICATION_CODE_TTL_SECONDS', 900, 900));
   const emailSent = await deliverVerification(created, code);
   return {
@@ -66,7 +68,7 @@ async function resendVerification(data) {
   const email = normalizeEmail(data.correo);
   const account = await repository.findByEmail(email);
   if (account && !account.verificada) {
-    const code = randomSecret();
+    const code = verificationCode();
     await repository.replaceVerification(account.id, digest(code), ttl('VERIFICATION_CODE_TTL_SECONDS', 900, 900));
     const emailSent = await deliverVerification(account, code);
     return { mensaje: emailSent ? 'Si la cuenta puede verificarse, recibirás un nuevo correo.' : 'No se pudo enviar el correo. Inténtalo más tarde.', correo_enviado: emailSent };
