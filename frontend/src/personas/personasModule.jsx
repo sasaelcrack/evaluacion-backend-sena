@@ -122,7 +122,7 @@ export default function PersonasModule() {
           <Pressable onPress={() => setPersonaDetalle(null)}><Text style={estilos.cerrarDetalle}>Cerrar</Text></Pressable>
         </View>
         <Text>{personaDetalle.fecha_nacimiento} · {personaDetalle.edad} años · {personaDetalle.ciudad}</Text>
-        <Text>Telefonos: {personaDetalle.telefonos?.length || 0} · Perfiles: {personaDetalle.perfiles_sociales?.length || 0}</Text>
+        {listaCompleta && <Text>Telefonos: {personaDetalle.telefonos?.length || 0} · Perfiles: {personaDetalle.perfiles_sociales?.length || 0}</Text>}
       </View>}
       {!!mensaje && <Text style={estilos.mensaje}>{mensaje}</Text>}
     </View>

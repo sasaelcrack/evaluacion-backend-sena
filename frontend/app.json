@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.personalsena.app",
-      "versionCode": 3
+      "versionCode": 4
     },
     "web": {
       "bundler": "metro",

@@ -68,7 +68,7 @@ export default function HomeModule() {
       <ScrollView contentContainerStyle={estilos.contenido}>
         <View style={estilos.encabezado}><Text style={estilos.titulo}>Inicio</Text></View>
         {sesionCerrada ? (
-          <View style={estilos.tarjeta}><Text style={estilos.texto}>Sesion cerrada.</Text><Pressable style={estilos.enlace} onPress={() => router.replace('/')}><Text style={estilos.textoEnlace}>Volver al ingreso</Text></Pressable></View>
+          <View style={estilos.tarjeta}><Text style={estilos.texto}>Sesion cerrada.</Text><Pressable style={estilos.enlace} onPress={() => router.replace('/login')}><Text style={estilos.textoEnlace}>Volver al ingreso</Text></Pressable></View>
         ) : <>
           <View style={estilos.tarjeta}>
             <Text style={estilos.etiqueta}>Sesion iniciada como</Text>
