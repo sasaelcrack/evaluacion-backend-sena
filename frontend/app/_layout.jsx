@@ -3,9 +3,10 @@ import { Stack } from 'expo-router';
 
 export default function LayoutPrincipal() {
   return (
-    <Stack>
+    <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" options={{ title: 'Ingreso', headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="oauth/resultado" options={{ headerShown: false }} />
     </Stack>
   );
 }

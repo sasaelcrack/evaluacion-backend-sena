@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { API, crearConfig, mensajeError } from '../config';
+import { colors } from '../../components/ui/theme';
 
 export default function ReportesModule() {
   const [mensaje, setMensaje] = useState('');
@@ -59,9 +60,11 @@ export default function ReportesModule() {
 
 // Estilos de la pantalla del reporte.
 const estilos = StyleSheet.create({
-  pagina: { flex: 1, padding: 20, backgroundColor: '#071a30' },
-  tarjeta: { width: '100%', maxWidth: 650, alignSelf: 'center', padding: 20, borderRadius: 12, backgroundColor: '#102943', borderWidth: 1, borderColor: '#244760' },
-  titulo: { color: '#f4f8fc', fontSize: 23, fontWeight: '700' }, descripcion: { color: '#a9bbcd', marginTop: 8, lineHeight: 21 },
-  boton: { marginTop: 18, minHeight: 48, backgroundColor: '#087fa0', borderRadius: 8, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16 },
-  textoBoton: { color: 'white', fontWeight: '700' }, mensaje: { color: '#bceef5', marginTop: 14, lineHeight: 20 },
+  pagina: { flex: 1, padding: 24, backgroundColor: colors.background, justifyContent: 'center' },
+  tarjeta: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: 26, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  titulo: { color: colors.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  descripcion: { color: colors.muted, marginTop: 10, lineHeight: 22, maxWidth: 520 },
+  boton: { marginTop: 22, minHeight: 50, backgroundColor: colors.accent, borderRadius: 10, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 18 },
+  textoBoton: { color: colors.background, fontWeight: '800', letterSpacing: 0.2 },
+  mensaje: { color: colors.mutedStrong, marginTop: 14, lineHeight: 20 },
 });

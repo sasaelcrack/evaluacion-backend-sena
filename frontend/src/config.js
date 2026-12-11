@@ -12,5 +12,9 @@ export function crearConfig(token) {
 
 // Axios muestra el mensaje que responde el backend cuando ocurre un error.
 export function mensajeError(error) {
-  return error.response?.data?.error || 'No se pudo completar la solicitud.';
+  return error?.response?.data?.error
+    || error?.response?.data?.mensaje
+    || error?.response?.data?.message
+    || error?.message
+    || 'No se pudo completar la solicitud.';
 }

@@ -1,12 +1,14 @@
 // Modulo de redes sociales: lista, crea, edita y elimina redes.
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CardRed from '../../components/redes/cardRed';
 import BotonFlotante from '../../components/botonFlotante';
 import ConfirmarAccion from '../../components/ui/confirmarAccion';
 import { API, crearConfig, mensajeError } from '../config';
+import { colors } from '../../components/ui/theme';
 
 export default function RedesModule() {
   const [listaRedes, setListaRedes] = useState([]);
@@ -20,8 +22,8 @@ export default function RedesModule() {
   const [cargando, setCargando] = useState(false);
   const [mensaje, setMensaje] = useState('');
 
-  // Consulta las redes sociales cuando se abre la pestaña.
-  useEffect(() => { ListarRedes(); }, []);
+  // Recarga el catalogo al volver a la pestaña.
+  useFocusEffect(useCallback(() => { ListarRedes(); }, []));
 
   async function ListarRedes() {
     setCargando(true);
@@ -63,12 +65,21 @@ export default function RedesModule() {
       await axios.delete(`${API.gestion}/api/redes-sociales/${redEliminar.id}`, crearConfig(token));
       setRedEliminar(null); await ListarRedes();
       setMensaje('Red social eliminada.');
-    } catch (error) { setMensaje(mensajeError(error)); setRedEliminar(null); }
+    } catch (error) {
+      const detalle = mensajeError(error);
+      const status = error?.response?.status;
+      const errorServidor = (status === 400 || status === 409) && !/perfil/i.test(detalle)
+        ? `${detalle} Verifica que la red no tenga perfiles asociados; elimínalos primero desde Perfiles sociales.`
+        : detalle;
+      setRedEliminar(null);
+      await ListarRedes();
+      setMensaje(errorServidor);
+    }
   }
 
   const encabezadoLista = (
     <View>
-      <View style={estilos.encabezado}><Text style={estilos.titulo}>Redes sociales</Text><Text style={estilos.subtitulo}>Catálogo de redes disponibles</Text></View>
+      <View style={estilos.encabezado}><Text style={estilos.titulo}>Redes sociales</Text></View>
       <View style={estilos.filtro}><TextInput style={estilos.entradaFiltro} value={busqueda} onChangeText={setBusqueda} placeholder="Buscar red social por nombre" placeholderTextColor="#8ca3b9" /><Pressable style={estilos.botonLimpiar} onPress={() => setBusqueda('')}><Text style={estilos.textoLimpiar}>Limpiar</Text></Pressable></View>
       {!!mensaje && <Text style={estilos.mensaje}>{mensaje}</Text>}
     </View>
@@ -93,13 +104,31 @@ export default function RedesModule() {
           </ScrollView>
         </SafeAreaView>
       </Modal>
-      <ConfirmarAccion visible={!!redEliminar} titulo="Eliminar red social" mensaje="Si esta red tiene perfiles asociados, el servidor no permitira borrarla. ¿Quieres intentarlo?" cancelar={() => setRedEliminar(null)} confirmar={EliminarRed} peligro />
+      <ConfirmarAccion visible={!!redEliminar} titulo="Eliminar red social" mensaje="Si tiene perfiles asociados, primero elimínalos desde Perfiles sociales. ¿Quieres continuar?" cancelar={() => setRedEliminar(null)} confirmar={EliminarRed} peligro />
     </SafeAreaView>
   );
 }
 
 // Estilos de la lista y del formulario.
 const estilos = StyleSheet.create({
-  pagina: { flex: 1, backgroundColor: '#071a30' }, encabezado: { marginHorizontal: 14, marginTop: 12, marginBottom: 8, padding: 16, backgroundColor: '#102943', borderBottomWidth: 3, borderBottomColor: '#20d9f3', borderRadius: 14, shadowColor: '#020a16', shadowOpacity: 0.25, shadowRadius: 8, elevation: 3 }, titulo: { color: '#f4f8fc', fontSize: 26, fontWeight: '700' }, subtitulo: { color: '#9fb4c9', marginTop: 3 }, filtro: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, marginBottom: 10 }, entradaFiltro: { flex: 1, height: 42, paddingHorizontal: 12, color: '#f4f8fc', backgroundColor: '#102943', borderWidth: 1, borderColor: '#31516b', borderRadius: 8 }, botonLimpiar: { minWidth: 65, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, backgroundColor: '#173b57', borderRadius: 8 }, textoLimpiar: { color: '#20d9f3', fontWeight: '700', fontSize: 12 }, mensaje: { paddingHorizontal: 18, paddingBottom: 8, color: '#bceef5' }, lista: { paddingHorizontal: 18, paddingBottom: 90 }, vacio: { color: '#9fb4c9', textAlign: 'center', padding: 20 },
-  modal: { flex: 1, backgroundColor: '#071a30' }, encabezadoModal: { padding: 18, backgroundColor: '#102943', flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: '#244760' }, tituloModal: { color: '#f4f8fc', fontSize: 20, fontWeight: '700' }, link: { color: '#20d9f3', fontWeight: '600' }, formulario: { padding: 18 }, etiqueta: { color: '#c8d5e2', fontWeight: '600', marginTop: 12, marginBottom: 5 }, entrada: { height: 44, color: '#f4f8fc', backgroundColor: '#102943', borderWidth: 1, borderColor: '#31516b', borderRadius: 8, paddingHorizontal: 10 }, botonGuardar: { height: 48, marginTop: 20, borderRadius: 8, backgroundColor: '#087fa0', alignItems: 'center', justifyContent: 'center' }, textoBlanco: { color: 'white', fontWeight: '600' }, error: { color: '#ffd0d0', backgroundColor: '#552b36', padding: 11, borderRadius: 8, marginTop: 14, lineHeight: 20 },
+  pagina: { flex: 1, backgroundColor: colors.background },
+  encabezado: { marginHorizontal: 20, marginTop: 24, marginBottom: 12, paddingHorizontal: 2 },
+  titulo: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -0.8 },
+  filtro: { flexDirection: 'row', gap: 9, paddingHorizontal: 20, marginBottom: 12 },
+  entradaFiltro: { flex: 1, height: 46, paddingHorizontal: 14, color: colors.text, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10 },
+  botonLimpiar: { minWidth: 70, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.border, borderRadius: 10 },
+  textoLimpiar: { color: colors.accent, fontWeight: '700', fontSize: 12 },
+  mensaje: { paddingHorizontal: 22, paddingBottom: 10, color: colors.mutedStrong },
+  lista: { paddingHorizontal: 20, paddingBottom: 100 },
+  vacio: { color: colors.muted, textAlign: 'center', padding: 24 },
+  modal: { flex: 1, backgroundColor: colors.background },
+  encabezadoModal: { padding: 20, backgroundColor: colors.surface, flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: colors.border },
+  tituloModal: { color: colors.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.3 },
+  link: { color: colors.accent, fontWeight: '700' },
+  formulario: { padding: 22 },
+  etiqueta: { color: colors.mutedStrong, fontWeight: '700', fontSize: 13, marginTop: 14, marginBottom: 7 },
+  entrada: { height: 48, color: colors.text, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 10, paddingHorizontal: 13 },
+  botonGuardar: { height: 50, marginTop: 22, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  textoBlanco: { color: colors.background, fontWeight: '800' },
+  error: { color: colors.danger, backgroundColor: colors.dangerWash, padding: 12, borderRadius: 10, marginTop: 14, lineHeight: 20 },
 });

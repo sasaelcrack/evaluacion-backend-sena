@@ -1,6 +1,7 @@
 // Modulo de perfiles sociales: lista general, filtro por persona y CRUD.
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CardPerfil from '../../components/perfiles/cardPerfil';
@@ -8,6 +9,7 @@ import BotonFlotante from '../../components/botonFlotante';
 import ConfirmarAccion from '../../components/ui/confirmarAccion';
 import SelectorBonito from '../../components/ui/selectorBonito';
 import { API, crearConfig, mensajeError } from '../config';
+import { colors } from '../../components/ui/theme';
 
 export default function PerfilesModule() {
   const [listaPerfiles, setListaPerfiles] = useState([]);
@@ -23,8 +25,11 @@ export default function PerfilesModule() {
   const [cargando, setCargando] = useState(false);
   const [mensaje, setMensaje] = useState('');
 
-  // Al abrir, carga perfiles y opciones para los selectores.
-  useEffect(() => { ListarPerfiles(); ListarOpciones(); }, []);
+  // Recarga perfiles y opciones cada vez que se vuelve a la pestaña.
+  useFocusEffect(useCallback(() => {
+    ListarPerfiles();
+    ListarOpciones();
+  }, []));
 
   async function ListarPerfiles() {
     setCargando(true);
@@ -37,7 +42,7 @@ export default function PerfilesModule() {
     finally { setCargando(false); }
   }
 
-  // Carga personas y redes para que el usuario escoja sus IDs en un Picker.
+  // Carga personas y redes para mostrarlas por nombre en los selectores.
   async function ListarOpciones() {
     try {
       const token = await AsyncStorage.getItem('@token');
@@ -65,10 +70,27 @@ export default function PerfilesModule() {
       const token = await AsyncStorage.getItem('@token');
       const datos = { usuario_id: Number(perfil.usuario_id), red_social_id: Number(perfil.red_social_id), url_perfil: perfil.url_perfil };
       if (perfilEditando) {
-        await axios.put(`${API.gestion}/api/perfiles-sociales/${perfilEditando.red_social_id}/${perfilEditando.usuario_id}`, { url_perfil: datos.url_perfil }, crearConfig(token));
+        const cambioAsociacion = String(perfil.usuario_id) !== String(perfilEditando.usuario_id)
+          || String(perfil.red_social_id) !== String(perfilEditando.red_social_id);
+        if (cambioAsociacion) {
+          await axios.post(`${API.gestion}/api/perfiles-sociales`, datos, crearConfig(token));
+          try {
+            await axios.delete(`${API.gestion}/api/perfiles-sociales/${perfilEditando.red_social_id}/${perfilEditando.usuario_id}`, crearConfig(token));
+          } catch (errorEliminarAnterior) {
+            try {
+              await axios.delete(`${API.gestion}/api/perfiles-sociales/${datos.red_social_id}/${datos.usuario_id}`, crearConfig(token));
+            } catch (errorRevertirNuevo) {
+              setErrorFormulario('Se creó el nuevo perfil, pero no se pudo quitar el anterior ni revertir el cambio. Revisa la lista de perfiles antes de volver a guardar.');
+              return;
+            }
+            throw errorEliminarAnterior;
+          }
+        } else {
+          await axios.put(`${API.gestion}/api/perfiles-sociales/${perfilEditando.red_social_id}/${perfilEditando.usuario_id}`, { url_perfil: datos.url_perfil }, crearConfig(token));
+        }
       } else await axios.post(`${API.gestion}/api/perfiles-sociales`, datos, crearConfig(token));
       setModalVisible(false);
-      await ListarPerfiles();
+      await Promise.all([ListarPerfiles(), ListarOpciones()]);
       setMensaje('Perfil social guardado.');
     } catch (error) { setErrorFormulario(mensajeError(error)); }
     finally { setGuardando(false); }
@@ -84,14 +106,22 @@ export default function PerfilesModule() {
     } catch (error) { setMensaje(mensajeError(error)); setPerfilEliminar(null); }
   }
 
-  const nombrePersona = (id) => { const p = listaPersonas.find((item) => String(item.id) === String(id)); return p ? `${p.nombres} ${p.apellidos}` : 'Persona'; };
+  const nombrePersona = (id) => { const p = listaPersonas.find((item) => String(item.id) === String(id)); return p ? `${p.nombres} ${p.apellidos}` : `Persona no disponible (#${id})`; };
   const nombreRed = (id) => listaRedes.find((red) => String(red.id) === String(id))?.nombre || '';
+  const opcionesPersonas = listaPersonas.map((persona) => ({ texto: `${persona.nombres} ${persona.apellidos}`, valor: String(persona.id) }));
+  const opcionesRedes = listaRedes.map((red) => ({ texto: red.nombre, valor: String(red.id) }));
+  if (perfilEditando && !opcionesPersonas.some((opcion) => opcion.valor === String(perfilEditando.usuario_id))) {
+    opcionesPersonas.push({ texto: `Persona no disponible (#${perfilEditando.usuario_id})`, valor: String(perfilEditando.usuario_id) });
+  }
+  if (perfilEditando && !opcionesRedes.some((opcion) => opcion.valor === String(perfilEditando.red_social_id))) {
+    opcionesRedes.push({ texto: `Red no disponible (#${perfilEditando.red_social_id})`, valor: String(perfilEditando.red_social_id) });
+  }
   const consulta = busqueda.toLowerCase().trim();
   const perfilesVisibles = listaPerfiles.filter((item) => `${nombrePersona(item.usuario_id)} ${item.red || nombreRed(item.red_social_id)} ${item.url_perfil}`.toLowerCase().includes(consulta));
 
   const encabezadoLista = (
     <View>
-      <View style={estilos.encabezado}><Text style={estilos.titulo}>Perfiles sociales</Text><Text style={estilos.subtitulo}>Enlaces de cada persona en sus redes</Text></View>
+      <View style={estilos.encabezado}><Text style={estilos.titulo}>Perfiles sociales</Text></View>
       <View style={estilos.filtro}><TextInput style={estilos.entradaFiltro} value={busqueda} onChangeText={setBusqueda} placeholder="Buscar por persona o red social" placeholderTextColor="#8ca3b9" /><Pressable style={estilos.botonLimpiar} onPress={() => setBusqueda('')}><Text style={estilos.textoLimpiar}>Limpiar</Text></Pressable></View>
       {!!mensaje && <Text style={estilos.mensaje}>{mensaje}</Text>}
     </View>
@@ -109,17 +139,10 @@ export default function PerfilesModule() {
         <SafeAreaView style={estilos.modal}>
           <View style={estilos.encabezadoModal}><Text style={estilos.tituloModal}>{perfilEditando ? 'Editar perfil' : 'Nuevo perfil'}</Text><Pressable onPress={() => setModalVisible(false)}><Text style={estilos.link}>Cerrar</Text></Pressable></View>
           <ScrollView contentContainerStyle={estilos.formulario}>
-            {perfilEditando ? <>
-              <Text style={estilos.etiqueta}>Persona</Text>
-              <Text style={estilos.datoFijo}>{listaPersonas.find((persona) => String(persona.id) === perfil.usuario_id)?.nombres || `ID ${perfil.usuario_id}`}</Text>
-              <Text style={estilos.etiqueta}>Red social</Text>
-              <Text style={estilos.datoFijo}>{listaRedes.find((red) => String(red.id) === perfil.red_social_id)?.nombre || `ID ${perfil.red_social_id}`}</Text>
-            </> : <>
-              <Text style={estilos.etiqueta}>Persona</Text>
-              <SelectorBonito valor={perfil.usuario_id} cambiar={(valor) => setPerfil({ ...perfil, usuario_id: valor })} textoVacio="Selecciona una persona" opciones={listaPersonas.map((persona) => ({ texto: `${persona.nombres} ${persona.apellidos}`, valor: String(persona.id) }))} />
-              <Text style={estilos.etiqueta}>Red social</Text>
-              <SelectorBonito valor={perfil.red_social_id} cambiar={(valor) => setPerfil({ ...perfil, red_social_id: valor })} textoVacio="Selecciona una red" opciones={listaRedes.map((red) => ({ texto: red.nombre, valor: String(red.id) }))} />
-            </>}
+            <Text style={estilos.etiqueta}>Persona</Text>
+            <SelectorBonito valor={perfil.usuario_id} cambiar={(valor) => setPerfil({ ...perfil, usuario_id: valor })} textoVacio="Selecciona una persona" opciones={opcionesPersonas} />
+            <Text style={estilos.etiqueta}>Red social</Text>
+            <SelectorBonito valor={perfil.red_social_id} cambiar={(valor) => setPerfil({ ...perfil, red_social_id: valor })} textoVacio="Selecciona una red" opciones={opcionesRedes} />
             <Text style={estilos.etiqueta}>URL del perfil</Text>
             <TextInput style={estilos.entrada} value={perfil.url_perfil} onChangeText={(valor) => setPerfil({ ...perfil, url_perfil: valor })} placeholder="https://..." autoCapitalize="none" />
             {!!errorFormulario && <Text style={estilos.error}>{errorFormulario}</Text>}
@@ -134,9 +157,24 @@ export default function PerfilesModule() {
 
 // Estilos de la lista, los selectores y el formulario.
 const estilos = StyleSheet.create({
-  pagina: { flex: 1, backgroundColor: '#071a30' }, encabezado: { marginHorizontal: 14, marginTop: 12, marginBottom: 8, padding: 16, backgroundColor: '#102943', borderBottomWidth: 3, borderBottomColor: '#20d9f3', borderRadius: 14, shadowColor: '#020a16', shadowOpacity: 0.25, shadowRadius: 8, elevation: 3 }, titulo: { color: '#f4f8fc', fontSize: 26, fontWeight: '700' }, subtitulo: { color: '#9fb4c9', marginTop: 3 },
-  filtro: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, marginBottom: 10 }, entradaFiltro: { flex: 1, height: 42, paddingHorizontal: 12, color: '#f4f8fc', backgroundColor: '#102943', borderWidth: 1, borderColor: '#31516b', borderRadius: 8 }, botonLimpiar: { minWidth: 65, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, backgroundColor: '#173b57', borderRadius: 8 }, textoLimpiar: { color: '#20d9f3', fontWeight: '700', fontSize: 12 },
-  mensaje: { paddingHorizontal: 18, paddingBottom: 8, color: '#bceef5' }, lista: { paddingHorizontal: 18, paddingBottom: 90 }, vacio: { color: '#9fb4c9', textAlign: 'center', padding: 20 },
-  modal: { flex: 1, backgroundColor: '#071a30' }, encabezadoModal: { padding: 18, backgroundColor: '#102943', flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: '#244760' }, tituloModal: { color: '#f4f8fc', fontSize: 20, fontWeight: '700' }, link: { color: '#20d9f3', fontWeight: '600' }, formulario: { padding: 18 },
-  etiqueta: { color: '#c8d5e2', fontWeight: '600', marginTop: 12, marginBottom: 5 }, datoFijo: { padding: 12, backgroundColor: '#173b57', borderRadius: 7, color: '#c8d5e2' }, entrada: { height: 44, color: '#f4f8fc', paddingHorizontal: 10, backgroundColor: '#102943', borderWidth: 1, borderColor: '#31516b', borderRadius: 8 }, botonGuardar: { height: 48, marginTop: 20, borderRadius: 8, backgroundColor: '#087fa0', alignItems: 'center', justifyContent: 'center' }, error: { color: '#ffd0d0', backgroundColor: '#552b36', padding: 11, borderRadius: 8, marginTop: 14, lineHeight: 20 },
+  pagina: { flex: 1, backgroundColor: colors.background },
+  encabezado: { marginHorizontal: 20, marginTop: 24, marginBottom: 12, paddingHorizontal: 2 },
+  titulo: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -0.8 },
+  filtro: { flexDirection: 'row', gap: 9, paddingHorizontal: 20, marginBottom: 12 },
+  entradaFiltro: { flex: 1, height: 46, paddingHorizontal: 14, color: colors.text, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10 },
+  botonLimpiar: { minWidth: 70, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.border, borderRadius: 10 },
+  textoLimpiar: { color: colors.accent, fontWeight: '700', fontSize: 12 },
+  mensaje: { paddingHorizontal: 22, paddingBottom: 10, color: colors.mutedStrong },
+  lista: { paddingHorizontal: 20, paddingBottom: 100 },
+  vacio: { color: colors.muted, textAlign: 'center', padding: 24 },
+  modal: { flex: 1, backgroundColor: colors.background },
+  encabezadoModal: { padding: 20, backgroundColor: colors.surface, flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: colors.border },
+  tituloModal: { color: colors.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.3 },
+  link: { color: colors.accent, fontWeight: '700' },
+  formulario: { padding: 22 },
+  etiqueta: { color: colors.mutedStrong, fontWeight: '700', fontSize: 13, marginTop: 14, marginBottom: 7 },
+  datoFijo: { padding: 13, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.border, borderRadius: 9, color: colors.mutedStrong },
+  entrada: { height: 48, color: colors.text, paddingHorizontal: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 10 },
+  botonGuardar: { height: 50, marginTop: 22, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  error: { color: colors.danger, backgroundColor: colors.dangerWash, padding: 12, borderRadius: 10, marginTop: 14, lineHeight: 20 },
 });

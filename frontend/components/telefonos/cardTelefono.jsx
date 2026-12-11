@@ -1,5 +1,6 @@
 // Tarjeta que muestra el telefono y el nombre de su persona.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../ui/theme';
 
 export default function CardTelefono({ telefono, editar, eliminar }) {
   const numero = String(telefono.numero || '');
@@ -19,8 +20,14 @@ export default function CardTelefono({ telefono, editar, eliminar }) {
 }
 
 const estilos = StyleSheet.create({
-  tarjeta: { backgroundColor: '#102943', padding: 14, marginBottom: 10, borderRadius: 12, borderWidth: 1, borderColor: '#244760' },
-  filaNumero: { flexDirection: 'row', alignItems: 'center', gap: 8 }, prefijo: { color: '#20d9f3', fontSize: 13, fontWeight: '800', backgroundColor: '#173b57', paddingVertical: 4, paddingHorizontal: 7, borderRadius: 6 }, titulo: { color: '#f4f8fc', fontSize: 15, fontWeight: '700' }, detalle: { color: '#a9bbcd', marginTop: 4 },
-  acciones: { flexDirection: 'row', gap: 8, marginTop: 12 }, boton: { minWidth: 74, padding: 8, alignItems: 'center', backgroundColor: '#173b57', borderRadius: 7 }, textoBoton: { color: '#20d9f3', fontWeight: '600' },
-  botonBorrar: { minWidth: 82, padding: 8, alignItems: 'center', backgroundColor: '#512f3a', borderRadius: 7 }, textoBorrar: { color: '#ffb8bc', fontWeight: '600' },
+  tarjeta: { backgroundColor: colors.surface, padding: 17, marginBottom: 11, borderRadius: 13, borderWidth: 1, borderColor: colors.border, borderLeftWidth: 3, borderLeftColor: colors.accentDeep },
+  filaNumero: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  prefijo: { color: colors.accent, fontSize: 12, fontWeight: '800', backgroundColor: colors.accentWash, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 7 },
+  titulo: { color: colors.text, fontSize: 17, fontWeight: '800', letterSpacing: 0.2 },
+  detalle: { color: colors.muted, marginTop: 7 },
+  acciones: { flexDirection: 'row', gap: 8, marginTop: 15 },
+  boton: { minHeight: 38, minWidth: 82, padding: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.border, borderRadius: 9 },
+  textoBoton: { color: colors.accent, fontWeight: '700', fontSize: 12 },
+  botonBorrar: { minHeight: 38, minWidth: 88, padding: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerWash, borderRadius: 9 },
+  textoBorrar: { color: colors.danger, fontWeight: '700', fontSize: 12 },
 });

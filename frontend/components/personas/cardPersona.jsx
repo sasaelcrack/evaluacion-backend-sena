@@ -1,5 +1,6 @@
 // Tarjeta de persona con acciones faciles de identificar.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../ui/theme';
 
 export default function CardPersona({ persona, listaCompleta, verDetalle, editar, eliminar }) {
   return (
@@ -18,8 +19,12 @@ export default function CardPersona({ persona, listaCompleta, verDetalle, editar
 }
 
 const estilos = StyleSheet.create({
-  tarjeta: { backgroundColor: '#102943', padding: 14, marginBottom: 10, borderRadius: 12, borderWidth: 1, borderColor: '#244760' },
-  nombre: { color: '#f4f8fc', fontSize: 16, fontWeight: '700' }, detalle: { color: '#a9bbcd', marginTop: 4 },
-  acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }, boton: { minWidth: 74, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center', backgroundColor: '#173b57', borderRadius: 7 },
-  textoBoton: { color: '#20d9f3', fontWeight: '600' }, botonBorrar: { minWidth: 84, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center', backgroundColor: '#512f3a', borderRadius: 7 }, textoBorrar: { color: '#ffb8bc', fontWeight: '600' },
+  tarjeta: { backgroundColor: colors.surface, padding: 17, marginBottom: 11, borderRadius: 13, borderWidth: 1, borderColor: colors.border, borderLeftWidth: 3, borderLeftColor: colors.accentDeep },
+  nombre: { color: colors.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
+  detalle: { color: colors.muted, marginTop: 6, lineHeight: 19 },
+  acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 15 },
+  boton: { minHeight: 38, minWidth: 82, paddingVertical: 9, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.border, borderRadius: 9 },
+  textoBoton: { color: colors.accent, fontWeight: '700', fontSize: 12 },
+  botonBorrar: { minHeight: 38, minWidth: 88, paddingVertical: 9, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerWash, borderRadius: 9 },
+  textoBorrar: { color: colors.danger, fontWeight: '700', fontSize: 12 },
 });

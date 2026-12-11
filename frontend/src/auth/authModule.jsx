@@ -1,13 +1,14 @@
 // Modulo de autenticacion: registro, codigo, ingreso y proveedores OAuth.
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useFocusEffect, useRouter } from 'expo-router';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API, mensajeError } from '../config';
+import { colors } from '../../components/ui/theme';
 
 // Boton reutilizable en esta pantalla de autenticacion.
-function Boton({ texto, accion, color = '#2563eb', desactivado = false }) {
+function Boton({ texto, accion, color = colors.accent, desactivado = false }) {
   return (
     <Pressable onPress={accion} disabled={desactivado} style={[estilos.boton, { backgroundColor: color }, desactivado && estilos.botonDesactivado]}>
       <Text style={estilos.textoBoton}>{texto}</Text>
@@ -16,6 +17,7 @@ function Boton({ texto, accion, color = '#2563eb', desactivado = false }) {
 }
 
 export default function AuthModule() {
+  const router = useRouter();
   const [modo, setModo] = useState('ingreso');
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
@@ -25,14 +27,19 @@ export default function AuthModule() {
   const [mensaje, setMensaje] = useState('');
   const [cargando, setCargando] = useState(false);
 
-  // Si ya habia una sesion guardada, se ofrece entrar al panel.
-  useEffect(() => {
-    async function LeerSesion() {
-      const token = await AsyncStorage.getItem('@token');
-      if (token) setTokenGuardado(token);
-    }
-    LeerSesion();
-  }, []);
+  // Sincroniza la sesion al volver a esta ruta desde las pestañas.
+  useFocusEffect(useCallback(() => {
+    let activa = true;
+    AsyncStorage.getItem('@token').then((token) => {
+      if (!activa) return;
+      setTokenGuardado(token || '');
+      setCorreo('');
+      setPassword('');
+    }).catch(() => {
+      if (activa) setMensaje('No se pudo comprobar la sesion guardada.');
+    });
+    return () => { activa = false; };
+  }, []));
 
   // Crea la cuenta y pide al backend enviar el codigo al correo.
   async function RegistrarCuenta() {
@@ -81,9 +88,24 @@ export default function AuthModule() {
       const respuesta = await axios.post(`${API.auth}/api/auth/login`, { correo, password });
       await AsyncStorage.setItem('@token', respuesta.data.token);
       setTokenGuardado(respuesta.data.token);
+      setCorreo('');
+      setPassword('');
       setMensaje('Ingreso correcto. Entra al panel para continuar.');
     } catch (error) { setMensaje(mensajeError(error)); }
     finally { setCargando(false); }
+  }
+
+  async function CerrarSesionLocal() {
+    try {
+      await AsyncStorage.removeItem('@token');
+      setTokenGuardado('');
+      setCorreo('');
+      setPassword('');
+      setModo('ingreso');
+      setMensaje('');
+    } catch {
+      setMensaje('No se pudo cerrar la sesion. Intenta de nuevo.');
+    }
   }
 
   return (
@@ -91,14 +113,13 @@ export default function AuthModule() {
       <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
         <View style={estilos.cabecera}>
           <Image source={require('../../assets/logo-personal-sena.jpg')} style={estilos.logo} resizeMode="contain" />
-          <Text style={estilos.subtitulo}>GESTION DE PERSONAL · ACCESO SEGURO</Text>
         </View>
 
         {tokenGuardado ? (
           <View style={estilos.tarjeta}>
             <Text style={estilos.tituloTarjeta}>Tu sesion esta guardada</Text>
-            <Link href="/(tabs)" asChild><Pressable style={estilos.linkPanel}><Text style={estilos.textoLinkPanel}>Entrar al panel</Text></Pressable></Link>
-            <Pressable onPress={async () => { await AsyncStorage.removeItem('@token'); setTokenGuardado(''); }}>
+            <Pressable style={estilos.linkPanel} onPress={() => router.replace('/(tabs)')}><Text style={estilos.textoLinkPanel}>Entrar al panel</Text></Pressable>
+            <Pressable onPress={CerrarSesionLocal}>
               <Text style={estilos.linkTexto}>Cerrar esta sesion</Text>
             </Pressable>
           </View>
@@ -108,20 +129,20 @@ export default function AuthModule() {
 
             {modo === 'registro' && <>
               <Text style={estilos.etiqueta}>Nombre</Text>
-              <TextInput style={estilos.entrada} value={nombre} onChangeText={setNombre} placeholder="Tu nombre" />
+              <TextInput style={estilos.entrada} value={nombre} onChangeText={setNombre} placeholder="Tu nombre" placeholderTextColor={colors.muted} />
             </>}
 
             <Text style={estilos.etiqueta}>Correo</Text>
-            <TextInput style={estilos.entrada} value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="correo@ejemplo.com" />
+            <TextInput style={estilos.entrada} value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoComplete="off" importantForAutofill="no" textContentType="none" placeholder="correo@ejemplo.com" placeholderTextColor={colors.muted} />
 
             {modo !== 'verificar' && <>
               <Text style={estilos.etiqueta}>Contrasena</Text>
-              <TextInput style={estilos.entrada} value={password} onChangeText={setPassword} secureTextEntry placeholder="Tu contrasena" />
+              <TextInput style={estilos.entrada} value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" importantForAutofill="no" textContentType="none" placeholder="Tu contrasena" placeholderTextColor={colors.muted} />
             </>}
 
             {modo === 'verificar' && <>
               <Text style={estilos.etiqueta}>Codigo recibido por correo</Text>
-              <TextInput style={estilos.entrada} value={codigo} onChangeText={(valor) => setCodigo(valor.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} placeholder="123456" />
+              <TextInput style={estilos.entrada} value={codigo} onChangeText={(valor) => setCodigo(valor.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} placeholder="123456" placeholderTextColor={colors.muted} />
               <Boton texto={cargando ? 'Verificando...' : 'Verificar codigo'} accion={VerificarCodigo} desactivado={cargando} />
               <Boton texto="Reenviar codigo" accion={ReenviarCodigo} color="#52627c" desactivado={cargando} />
             </>}
@@ -131,8 +152,6 @@ export default function AuthModule() {
               <Pressable onPress={() => { setModo('registro'); setMensaje(''); }}><Text style={estilos.linkTexto}>Crear una cuenta</Text></Pressable>
               <View style={estilos.separador}><Text style={estilos.textoSeparador}>Tambien puedes ingresar con</Text></View>
               <Link href={`${API.auth}/api/auth/google`} target="_blank" asChild><Pressable style={estilos.botonProveedor}><Text style={estilos.textoProveedor}>Continuar con Google</Text></Pressable></Link>
-              <Link href={`${API.auth}/api/auth/facebook`} target="_blank" asChild><Pressable style={estilos.botonProveedor}><Text style={estilos.textoProveedor}>Continuar con Facebook</Text></Pressable></Link>
-              <Text style={estilos.textoAyuda}>Al terminar, volveras aqui automaticamente. No tienes que copiar codigos.</Text>
             </>}
 
             {modo === 'registro' && <>
@@ -151,25 +170,23 @@ export default function AuthModule() {
 
 // Estilos en numeros de React Native para que funcionen en web y celular.
 const estilos = StyleSheet.create({
-  pagina: { flex: 1, backgroundColor: '#071a30' },
-  contenido: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  cabecera: { alignItems: 'center', marginBottom: 20 },
-  logo: { width: 250, height: 250, alignSelf: 'center' },
-  subtitulo: { color: '#9fb4c9', fontSize: 11, fontWeight: '700', letterSpacing: 1.4, marginTop: -8 },
-  tarjeta: { width: '100%', maxWidth: 460, backgroundColor: '#102943', borderRadius: 18, borderWidth: 1, borderColor: '#24516d', padding: 24, shadowColor: '#020a16', shadowOpacity: 0.32, shadowRadius: 18, elevation: 6 },
-  tituloTarjeta: { color: 'white', fontSize: 20, fontWeight: '700', marginBottom: 12 },
-  etiqueta: { color: '#c8d5e2', fontSize: 14, fontWeight: '600', marginTop: 10, marginBottom: 5 },
-  entrada: { height: 46, borderWidth: 1, borderColor: '#31516b', borderRadius: 8, paddingHorizontal: 12, color: '#f4f8fc', backgroundColor: '#0a2036' },
-  boton: { minHeight: 46, borderRadius: 8, marginTop: 12, paddingHorizontal: 14, justifyContent: 'center', alignItems: 'center' },
+  pagina: { flex: 1, backgroundColor: colors.background },
+  contenido: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 18 },
+  cabecera: { alignItems: 'center', marginBottom: 6 },
+  logo: { width: 120, height: 120, alignSelf: 'center', borderRadius: 16 },
+  tarjeta: { width: '100%', maxWidth: 440, backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 21, shadowColor: colors.shadow, shadowOpacity: 0.28, shadowRadius: 22, elevation: 8 },
+  tituloTarjeta: { color: colors.text, fontSize: 24, fontWeight: '700', letterSpacing: -0.5, marginBottom: 13 },
+  etiqueta: { color: colors.mutedStrong, fontSize: 13, fontWeight: '700', marginTop: 12, marginBottom: 7 },
+  entrada: { height: 49, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 10, paddingHorizontal: 14, color: colors.text, backgroundColor: colors.inset },
+  boton: { minHeight: 48, borderRadius: 10, marginTop: 14, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center' },
   botonDesactivado: { opacity: 0.55 },
-  textoBoton: { color: 'white', fontWeight: '700', fontSize: 14 },
-  linkPanel: { backgroundColor: '#20d9f3', padding: 13, borderRadius: 8, marginTop: 8, alignItems: 'center' },
-  textoLinkPanel: { color: '#071a30', fontWeight: '700' },
-  linkTexto: { color: '#20d9f3', fontWeight: '600', textAlign: 'center', padding: 12 },
-  separador: { borderTopWidth: 1, borderColor: '#31516b', marginTop: 17, paddingTop: 12, alignItems: 'center' },
-  textoSeparador: { color: '#9fb4c9', fontSize: 12 },
-  botonProveedor: { borderWidth: 1, borderColor: '#3e6885', backgroundColor: '#14334e', padding: 12, borderRadius: 8, marginTop: 8, alignItems: 'center' },
-  textoProveedor: { color: '#f1f6fb', fontWeight: '600' },
-  textoAyuda: { color: '#9fb4c9', fontSize: 12, lineHeight: 18, marginTop: 12 },
-  mensaje: { color: '#dff8fc', backgroundColor: '#123c52', borderRadius: 8, padding: 10, marginTop: 12, lineHeight: 20 },
+  textoBoton: { color: colors.background, fontWeight: '800', fontSize: 14, letterSpacing: 0.2 },
+  linkPanel: { backgroundColor: colors.accent, padding: 14, borderRadius: 10, marginTop: 8, alignItems: 'center' },
+  textoLinkPanel: { color: colors.background, fontWeight: '800' },
+  linkTexto: { color: colors.accent, fontWeight: '700', textAlign: 'center', padding: 12 },
+  separador: { borderTopWidth: 1, borderColor: colors.border, marginTop: 18, paddingTop: 14, alignItems: 'center' },
+  textoSeparador: { color: colors.muted, fontSize: 12 },
+  botonProveedor: { borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.raised, padding: 13, borderRadius: 10, marginTop: 9, alignItems: 'center' },
+  textoProveedor: { color: colors.text, fontWeight: '700' },
+  mensaje: { color: colors.text, backgroundColor: colors.accentWash, borderRadius: 10, padding: 12, marginTop: 14, lineHeight: 20 },
 });

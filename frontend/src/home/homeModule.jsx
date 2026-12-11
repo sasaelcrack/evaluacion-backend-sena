@@ -1,23 +1,37 @@
 // Pantalla de inicio: muestra la cuenta y revisa si los servicios responden.
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Link } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API, crearConfig, mensajeError } from '../config';
+import { colors } from '../../components/ui/theme';
 
 export default function HomeModule() {
+  const router = useRouter();
   const [correo, setCorreo] = useState('');
   const [estadoServicios, setEstadoServicios] = useState([]);
   const [mensaje, setMensaje] = useState('');
   const [sesionCerrada, setSesionCerrada] = useState(false);
 
-  // Al abrir Inicio, consulta el perfil y las tres rutas publicas de estado.
-  useEffect(() => { CargarInicio(); }, []);
+  // Al volver a Inicio, consulta el perfil y las rutas publicas de estado.
+  useFocusEffect(useCallback(() => { CargarInicio(); }, []));
 
   async function CargarInicio() {
-    const token = await AsyncStorage.getItem('@token');
-    if (!token) { setMensaje('No hay una sesion guardada. Vuelve al ingreso.'); return; }
+    let token;
+    try { token = await AsyncStorage.getItem('@token'); }
+    catch {
+      setMensaje('No se pudo comprobar la sesion guardada.');
+      return;
+    }
+    if (!token) {
+      setCorreo('');
+      setEstadoServicios([]);
+      setSesionCerrada(true);
+      setMensaje('');
+      return;
+    }
+    setSesionCerrada(false);
     try {
       const respuesta = await axios.get(`${API.auth}/api/auth/perfil`, crearConfig(token));
       setCorreo(respuesta.data.correo || '');
@@ -38,16 +52,23 @@ export default function HomeModule() {
 
   // Borra el JWT local. El enlace permite regresar al formulario de ingreso.
   async function CerrarSesion() {
-    await AsyncStorage.removeItem('@token');
-    setSesionCerrada(true);
+    try {
+      await AsyncStorage.removeItem('@token');
+      setCorreo('');
+      setEstadoServicios([]);
+      setSesionCerrada(true);
+      setMensaje('');
+    } catch {
+      setMensaje('No se pudo cerrar la sesion. Intenta de nuevo.');
+    }
   }
 
   return (
     <SafeAreaView style={estilos.pagina}>
       <ScrollView contentContainerStyle={estilos.contenido}>
-        <View style={estilos.encabezado}><Text style={estilos.titulo}>Inicio</Text><Text style={estilos.subtitulo}>Panel de gestión de personal</Text></View>
+        <View style={estilos.encabezado}><Text style={estilos.titulo}>Inicio</Text></View>
         {sesionCerrada ? (
-          <View style={estilos.tarjeta}><Text style={estilos.texto}>Sesion cerrada.</Text><Link href="/" asChild><Pressable style={estilos.enlace}><Text style={estilos.textoEnlace}>Volver al ingreso</Text></Pressable></Link></View>
+          <View style={estilos.tarjeta}><Text style={estilos.texto}>Sesion cerrada.</Text><Pressable style={estilos.enlace} onPress={() => router.replace('/')}><Text style={estilos.textoEnlace}>Volver al ingreso</Text></Pressable></View>
         ) : <>
           <View style={estilos.tarjeta}>
             <Text style={estilos.etiqueta}>Sesion iniciada como</Text>
@@ -58,7 +79,7 @@ export default function HomeModule() {
           {estadoServicios.map((servicio) => (
             <View key={servicio.nombre} style={estilos.tarjeta}>
               <Text style={estilos.nombreServicio}>{servicio.nombre}</Text>
-              <Text style={{ color: servicio.activo ? '#46e0b2' : '#ff858b', marginTop: 5 }}>{servicio.activo ? 'Activo' : 'Sin respuesta'}</Text>
+              <Text style={[estilos.estado, servicio.activo ? estilos.estadoActivo : estilos.estadoInactivo]}>{servicio.activo ? 'Activo' : 'Sin respuesta'}</Text>
               <Text style={estilos.detalle}>{servicio.texto}</Text>
             </View>
           ))}
@@ -71,13 +92,23 @@ export default function HomeModule() {
 
 // Estilos basicos de la pantalla de inicio.
 const estilos = StyleSheet.create({
-  pagina: { flex: 1, backgroundColor: '#071a30' }, contenido: { padding: 20, maxWidth: 900, width: '100%', alignSelf: 'center' },
-  encabezado: { padding: 16, marginBottom: 14, backgroundColor: '#102943', borderRadius: 14, borderBottomWidth: 3, borderBottomColor: '#20d9f3', shadowColor: '#020a16', shadowOpacity: 0.25, shadowRadius: 8, elevation: 3 },
-  titulo: { fontSize: 28, fontWeight: '700', color: '#f4f8fc' }, subtitulo: { color: '#9fb4c9', marginTop: 4 },
-  tarjeta: { backgroundColor: '#102943', padding: 18, borderRadius: 12, borderWidth: 1, borderColor: '#244760', marginBottom: 12 },
-  etiqueta: { color: '#9fb4c9', fontSize: 13 }, correo: { color: '#f4f8fc', fontSize: 18, fontWeight: '600', marginTop: 5 },
-  botonSalir: { marginTop: 14, alignSelf: 'flex-start', backgroundColor: '#9e3c4a', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 15 },
-  textoBoton: { color: 'white', fontWeight: '600' }, tituloSeccion: { fontSize: 18, fontWeight: '700', color: '#f4f8fc', marginTop: 12, marginBottom: 10 },
-  nombreServicio: { fontWeight: '700', color: '#f4f8fc' }, detalle: { color: '#a9bbcd', marginTop: 4 }, texto: { color: '#dce9f3' },
-  mensaje: { color: '#ffb8bc', marginTop: 12 }, enlace: { marginTop: 12, backgroundColor: '#087fa0', borderRadius: 8, padding: 12, alignSelf: 'flex-start' }, textoEnlace: { color: 'white', fontWeight: '700' },
+  pagina: { flex: 1, backgroundColor: colors.background },
+  contenido: { padding: 24, maxWidth: 960, width: '100%', alignSelf: 'center' },
+  encabezado: { paddingHorizontal: 4, paddingTop: 12, paddingBottom: 22, marginBottom: 4 },
+  titulo: { fontSize: 34, fontWeight: '800', letterSpacing: -1, color: colors.text },
+  tarjeta: { backgroundColor: colors.surface, padding: 20, borderRadius: 14, borderWidth: 1, borderColor: colors.border, marginBottom: 12 },
+  etiqueta: { color: colors.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.7 },
+  correo: { color: colors.text, fontSize: 19, fontWeight: '700', marginTop: 7 },
+  botonSalir: { marginTop: 16, alignSelf: 'flex-start', backgroundColor: colors.dangerWash, borderRadius: 9, paddingVertical: 11, paddingHorizontal: 15 },
+  textoBoton: { color: colors.danger, fontWeight: '700' },
+  tituloSeccion: { fontSize: 19, fontWeight: '800', color: colors.text, marginTop: 20, marginBottom: 12 },
+  nombreServicio: { fontWeight: '700', color: colors.text, fontSize: 16 },
+  estado: { alignSelf: 'flex-start', overflow: 'hidden', marginTop: 9, paddingVertical: 4, paddingHorizontal: 9, borderRadius: 20, fontSize: 12, fontWeight: '800' },
+  estadoActivo: { color: colors.success, backgroundColor: '#12372F' },
+  estadoInactivo: { color: colors.danger, backgroundColor: colors.dangerWash },
+  detalle: { color: colors.muted, marginTop: 7 },
+  texto: { color: colors.mutedStrong },
+  mensaje: { color: colors.danger, marginTop: 12, padding: 12, backgroundColor: colors.dangerWash, borderRadius: 10 },
+  enlace: { marginTop: 12, backgroundColor: colors.accentDeep, borderRadius: 9, padding: 12, alignSelf: 'flex-start' },
+  textoEnlace: { color: colors.white, fontWeight: '700' },
 });

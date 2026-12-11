@@ -1,6 +1,7 @@
 // Selector con opciones grandes y legibles en web y en celular.
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { useState } from 'react';
+import { colors } from './theme';
 
 export default function SelectorBonito({ valor, opciones, cambiar, textoVacio = 'Selecciona una opcion' }) {
   const [abierto, setAbierto] = useState(false);
@@ -36,12 +37,20 @@ export default function SelectorBonito({ valor, opciones, cambiar, textoVacio = 
 }
 
 const estilos = StyleSheet.create({
-  caja: { minHeight: 48, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#102943', borderWidth: 1, borderColor: '#31516b', borderRadius: 9 },
-  texto: { color: '#f4f8fc', fontSize: 15, flex: 1 }, textoVacio: { color: '#9fb4c9' }, flecha: { color: '#20d9f3', fontSize: 22, marginLeft: 12, marginTop: -7 },
-  fondo: { flex: 1, padding: 22, backgroundColor: 'rgba(2, 10, 22, .78)', justifyContent: 'center', alignItems: 'center' },
-  panel: { width: '100%', maxWidth: 440, maxHeight: '75%', padding: 18, borderRadius: 16, backgroundColor: '#102943', borderWidth: 1, borderColor: '#31516b' },
-  titulo: { color: '#f4f8fc', fontSize: 18, fontWeight: '700', marginBottom: 12 }, lista: { flexGrow: 0 },
-  buscar: { height: 44, color: '#f4f8fc', paddingHorizontal: 12, marginBottom: 8, backgroundColor: '#071a30', borderWidth: 1, borderColor: '#31516b', borderRadius: 8 }, sinResultados: { color: '#9fb4c9', padding: 15, textAlign: 'center' },
-  opcion: { padding: 14, borderRadius: 8, borderBottomWidth: 1, borderColor: '#244760' }, opcionActiva: { backgroundColor: '#087fa0' }, textoOpcion: { color: '#dce9f3', fontSize: 15 }, textoActivo: { color: 'white', fontWeight: '700' },
-  cerrar: { alignSelf: 'flex-end', paddingVertical: 12, paddingHorizontal: 14, marginTop: 6 }, textoCerrar: { color: '#20d9f3', fontWeight: '700' },
+  caja: { minHeight: 49, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 10 },
+  texto: { color: colors.text, fontSize: 15, flex: 1 },
+  textoVacio: { color: colors.muted },
+  flecha: { color: colors.accent, fontSize: 22, marginLeft: 12, marginTop: -7 },
+  fondo: { flex: 1, padding: 22, backgroundColor: 'rgba(2, 8, 18, .82)', justifyContent: 'center', alignItems: 'center' },
+  panel: { width: '100%', maxWidth: 440, maxHeight: '75%', padding: 20, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  titulo: { color: colors.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.3, marginBottom: 14 },
+  lista: { flexGrow: 0 },
+  buscar: { height: 46, color: colors.text, paddingHorizontal: 13, marginBottom: 9, backgroundColor: colors.inset, borderWidth: 1, borderColor: colors.border, borderRadius: 10 },
+  sinResultados: { color: colors.muted, padding: 16, textAlign: 'center' },
+  opcion: { padding: 14, borderRadius: 9, borderBottomWidth: 1, borderColor: colors.border },
+  opcionActiva: { backgroundColor: colors.accentWash },
+  textoOpcion: { color: colors.mutedStrong, fontSize: 15 },
+  textoActivo: { color: colors.accent, fontWeight: '800' },
+  cerrar: { alignSelf: 'flex-end', paddingVertical: 12, paddingHorizontal: 14, marginTop: 6 },
+  textoCerrar: { color: colors.accent, fontWeight: '800' },
 });

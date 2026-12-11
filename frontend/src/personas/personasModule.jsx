@@ -1,12 +1,14 @@
 // Modulo de personas: lista, detalle, crear, editar y desactivar.
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CardPersona from '../../components/personas/cardPersona';
 import BotonFlotante from '../../components/botonFlotante';
 import ConfirmarAccion from '../../components/ui/confirmarAccion';
 import { API, crearConfig, mensajeError } from '../config';
+import { colors } from '../../components/ui/theme';
 
 export default function PersonasModule() {
   const [listaPersonas, setListaPersonas] = useState([]);
@@ -22,8 +24,10 @@ export default function PersonasModule() {
   const [cargando, setCargando] = useState(false);
   const [mensaje, setMensaje] = useState('');
 
-  // Muestra las personas completas al entrar a la pantalla.
-  useEffect(() => { ListarPersonas(true); }, []);
+  // Recarga la vista al volver a la pestaña y conserva el tipo de lista elegido.
+  useFocusEffect(useCallback(() => {
+    ListarPersonas(listaCompleta);
+  }, [listaCompleta]));
 
   // Lista personas. La lista completa tambien trae telefonos y perfiles.
   async function ListarPersonas(completa = listaCompleta) {
@@ -41,13 +45,21 @@ export default function PersonasModule() {
 
   // Consulta una persona y sus telefonos y perfiles por su ID.
   async function VerDetalle(id = idBuscado) {
-    if (!String(id).trim()) { setMensaje('Escribe el ID de la persona.'); return; }
+    if (!String(id).trim()) { setMensaje('Escribe el ID de la persona.'); return false; }
     try {
       const token = await AsyncStorage.getItem('@token');
       const respuesta = await axios.get(`${API.gestion}/api/usuarios/${id}`, crearConfig(token));
       setPersonaDetalle(respuesta.data);
       setMensaje('');
+      return true;
     } catch (error) { setPersonaDetalle(null); setMensaje(mensajeError(error)); }
+    return false;
+  }
+
+  function CambiarLista(completa) {
+    setPersonaDetalle(null);
+    setIdBuscado('');
+    ListarPersonas(completa);
   }
 
   // Abre el formulario vacio para crear o con datos para editar.
@@ -67,11 +79,13 @@ export default function PersonasModule() {
     setGuardando(true); setErrorFormulario('');
     try {
       const token = await AsyncStorage.getItem('@token');
+      const detalleEditado = personaEditando && String(personaDetalle?.id) === String(personaEditando.id);
       if (personaEditando) await axios.put(`${API.gestion}/api/usuarios/${personaEditando.id}`, persona, crearConfig(token));
       else await axios.post(`${API.gestion}/api/usuarios`, persona, crearConfig(token));
       setModalVisible(false);
       await ListarPersonas(listaCompleta);
-      setMensaje('Persona guardada correctamente.');
+      const detalleActualizado = !detalleEditado || await VerDetalle(personaEditando.id);
+      setMensaje(detalleActualizado ? 'Persona guardada correctamente.' : 'Persona guardada, pero no se pudo actualizar el detalle. Vuelve a abrirlo.');
     } catch (error) { setErrorFormulario(mensajeError(error)); }
     finally { setGuardando(false); }
   }
@@ -81,6 +95,7 @@ export default function PersonasModule() {
     try {
       const token = await AsyncStorage.getItem('@token');
       await axios.delete(`${API.gestion}/api/usuarios/${personaEliminar.id}`, crearConfig(token));
+      if (String(personaDetalle?.id) === String(personaEliminar.id)) setPersonaDetalle(null);
       setPersonaEliminar(null);
       await ListarPersonas(listaCompleta);
       setMensaje('Persona desactivada. Ya no aparece en la lista de personas activas.');
@@ -90,11 +105,11 @@ export default function PersonasModule() {
   const encabezadoLista = (
     <View>
       <View style={estilos.encabezado}>
-        <Text style={estilos.titulo}>Personas</Text><Text style={estilos.subtitulo}>Registro del personal</Text>
+        <Text style={estilos.titulo}>Personas</Text>
       </View>
       <View style={estilos.controles}>
-        <Pressable style={[estilos.botonLista, listaCompleta && estilos.botonActivo]} onPress={() => ListarPersonas(true)}><Text style={estilos.textoLista}>Completa</Text></Pressable>
-        <Pressable style={[estilos.botonLista, !listaCompleta && estilos.botonActivo]} onPress={() => ListarPersonas(false)}><Text style={estilos.textoLista}>Básica</Text></Pressable>
+        <Pressable style={[estilos.botonLista, listaCompleta && estilos.botonActivo]} onPress={() => CambiarLista(true)}><Text style={estilos.textoLista}>Completa</Text></Pressable>
+        <Pressable style={[estilos.botonLista, !listaCompleta && estilos.botonActivo]} onPress={() => CambiarLista(false)}><Text style={estilos.textoLista}>Básica</Text></Pressable>
       </View>
       <Text style={estilos.ayudaLista}>{listaCompleta ? 'Incluye los teléfonos y perfiles sociales de cada persona.' : 'Muestra solo los datos personales: nombre, fecha y ciudad.'}</Text>
       <View style={estilos.buscar}>
@@ -102,7 +117,10 @@ export default function PersonasModule() {
         <Pressable style={estilos.botonDetalle} onPress={() => setIdBuscado('')}><Text style={estilos.textoBoton}>Limpiar</Text></Pressable>
       </View>
       {personaDetalle && <View style={estilos.tarjetaDetalle}>
-        <Text style={estilos.nombreDetalle}>{personaDetalle.nombres} {personaDetalle.apellidos}</Text>
+        <View style={estilos.filaDetalle}>
+          <Text style={estilos.nombreDetalle}>{personaDetalle.nombres} {personaDetalle.apellidos}</Text>
+          <Pressable onPress={() => setPersonaDetalle(null)}><Text style={estilos.cerrarDetalle}>Cerrar</Text></Pressable>
+        </View>
         <Text>{personaDetalle.fecha_nacimiento} · {personaDetalle.edad} años · {personaDetalle.ciudad}</Text>
         <Text>Telefonos: {personaDetalle.telefonos?.length || 0} · Perfiles: {personaDetalle.perfiles_sociales?.length || 0}</Text>
       </View>}
@@ -146,13 +164,33 @@ export default function PersonasModule() {
 
 // Estilos de la lista, el detalle y el formulario.
 const estilos = StyleSheet.create({
-  pagina: { flex: 1, backgroundColor: '#071a30' }, encabezado: { marginHorizontal: 14, marginTop: 12, marginBottom: 8, padding: 16, backgroundColor: '#102943', borderBottomWidth: 3, borderBottomColor: '#20d9f3', borderRadius: 14, shadowColor: '#020a16', shadowOpacity: 0.25, shadowRadius: 8, elevation: 3 },
-  titulo: { fontSize: 26, fontWeight: '700', color: '#f4f8fc' }, subtitulo: { color: '#9fb4c9', marginTop: 3 },
-  controles: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, marginVertical: 8 }, botonLista: { paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8, backgroundColor: '#102943' }, botonActivo: { backgroundColor: '#087fa0' }, textoLista: { color: '#e6f3fa', fontWeight: '600' },
-  ayudaLista: { color: '#9fb4c9', fontSize: 12, paddingHorizontal: 18, marginBottom: 6 },
-  buscar: { flexDirection: 'row', gap: 8, paddingHorizontal: 18, marginBottom: 8 }, entradaBuscar: { flex: 1, height: 42, paddingHorizontal: 10, color: '#f4f8fc', backgroundColor: '#102943', borderWidth: 1, borderColor: '#31516b', borderRadius: 8 }, botonDetalle: { minWidth: 82, backgroundColor: '#087fa0', borderRadius: 8, justifyContent: 'center', alignItems: 'center' }, textoBoton: { color: 'white', fontWeight: '600' },
-  tarjetaDetalle: { marginHorizontal: 18, padding: 12, backgroundColor: '#123b53', borderRadius: 8, gap: 4 }, nombreDetalle: { color: '#f4f8fc', fontWeight: '700' }, mensaje: { color: '#bceef5', paddingHorizontal: 18, paddingVertical: 6 },
-  lista: { paddingHorizontal: 18, paddingTop: 6, paddingBottom: 95 }, vacio: { color: '#9fb4c9', padding: 20, textAlign: 'center' },
-  modal: { flex: 1, backgroundColor: '#071a30' }, encabezadoModal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 18, backgroundColor: '#102943', borderBottomWidth: 1, borderColor: '#244760' }, tituloModal: { color: '#f4f8fc', fontSize: 20, fontWeight: '700' }, cerrar: { color: '#20d9f3', fontWeight: '600' }, formulario: { padding: 18 },
-  etiqueta: { color: '#c8d5e2', fontWeight: '600', marginTop: 12, marginBottom: 5 }, entrada: { height: 44, color: '#f4f8fc', paddingHorizontal: 10, backgroundColor: '#102943', borderWidth: 1, borderColor: '#31516b', borderRadius: 8 }, botonGuardar: { height: 48, marginTop: 20, backgroundColor: '#087fa0', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }, textoGuardar: { color: 'white', fontWeight: '700' }, error: { color: '#ffd0d0', backgroundColor: '#552b36', padding: 11, borderRadius: 8, marginTop: 14, lineHeight: 20 },
+  pagina: { flex: 1, backgroundColor: colors.background },
+  encabezado: { marginHorizontal: 20, marginTop: 24, marginBottom: 10, paddingHorizontal: 2 },
+  titulo: { fontSize: 32, fontWeight: '800', letterSpacing: -0.8, color: colors.text },
+  controles: { flexDirection: 'row', gap: 7, padding: 4, marginHorizontal: 20, marginVertical: 10, alignSelf: 'flex-start', backgroundColor: colors.surface, borderRadius: 11, borderWidth: 1, borderColor: colors.border },
+  botonLista: { paddingVertical: 9, paddingHorizontal: 15, borderRadius: 8, backgroundColor: 'transparent' },
+  botonActivo: { backgroundColor: colors.accentWash },
+  textoLista: { color: colors.mutedStrong, fontWeight: '700', fontSize: 13 },
+  ayudaLista: { color: colors.muted, fontSize: 12, paddingHorizontal: 22, marginBottom: 10 },
+  buscar: { flexDirection: 'row', gap: 9, paddingHorizontal: 20, marginBottom: 10 },
+  entradaBuscar: { flex: 1, height: 46, paddingHorizontal: 14, color: colors.text, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10 },
+  botonDetalle: { minWidth: 82, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.border, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  textoBoton: { color: colors.accent, fontWeight: '700' },
+  tarjetaDetalle: { marginHorizontal: 20, marginBottom: 10, padding: 15, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.border, borderRadius: 12, gap: 5 },
+  filaDetalle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  nombreDetalle: { color: colors.text, fontWeight: '800', fontSize: 16 },
+  cerrarDetalle: { color: colors.accent, fontSize: 12, fontWeight: '800', padding: 5 },
+  mensaje: { color: colors.mutedStrong, paddingHorizontal: 22, paddingVertical: 8 },
+  lista: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 100 },
+  vacio: { color: colors.muted, padding: 24, textAlign: 'center' },
+  modal: { flex: 1, backgroundColor: colors.background },
+  encabezadoModal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.border },
+  tituloModal: { color: colors.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.3 },
+  cerrar: { color: colors.accent, fontWeight: '700' },
+  formulario: { padding: 22 },
+  etiqueta: { color: colors.mutedStrong, fontWeight: '700', fontSize: 13, marginTop: 14, marginBottom: 7 },
+  entrada: { height: 48, color: colors.text, paddingHorizontal: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 10 },
+  botonGuardar: { height: 50, marginTop: 22, backgroundColor: colors.accent, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  textoGuardar: { color: colors.background, fontWeight: '800', letterSpacing: 0.2 },
+  error: { color: colors.danger, backgroundColor: colors.dangerWash, padding: 12, borderRadius: 10, marginTop: 14, lineHeight: 20 },
 });

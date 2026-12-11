@@ -1,5 +1,6 @@
 // Confirmacion visual para acciones que no se pueden deshacer facilmente.
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from './theme';
 
 export default function ConfirmarAccion({ visible, titulo, mensaje, cancelar, confirmar, peligro = false }) {
   return (
@@ -19,10 +20,14 @@ export default function ConfirmarAccion({ visible, titulo, mensaje, cancelar, co
 }
 
 const estilos = StyleSheet.create({
-  fondo: { flex: 1, backgroundColor: 'rgba(2, 10, 22, .78)', justifyContent: 'center', alignItems: 'center', padding: 22 },
-  tarjeta: { width: '100%', maxWidth: 430, borderRadius: 16, padding: 22, backgroundColor: '#102943', borderWidth: 1, borderColor: '#24516d' },
-  titulo: { color: '#f4f8fc', fontSize: 20, fontWeight: '700' }, mensaje: { color: '#b9c9d8', lineHeight: 22, marginTop: 10 },
+  fondo: { flex: 1, backgroundColor: 'rgba(2, 8, 18, .82)', justifyContent: 'center', alignItems: 'center', padding: 22 },
+  tarjeta: { width: '100%', maxWidth: 430, borderRadius: 16, padding: 24, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  titulo: { color: colors.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.3 },
+  mensaje: { color: colors.mutedStrong, lineHeight: 22, marginTop: 11 },
   botones: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 22 },
-  cancelar: { paddingVertical: 11, paddingHorizontal: 16, borderRadius: 8, backgroundColor: '#203e57' }, textoCancelar: { color: '#dce9f3', fontWeight: '600' },
-  confirmar: { paddingVertical: 11, paddingHorizontal: 16, borderRadius: 8, backgroundColor: '#20d9f3' }, peligro: { backgroundColor: '#d94b55' }, textoConfirmar: { color: '#061727', fontWeight: '700' },
+  cancelar: { paddingVertical: 11, paddingHorizontal: 16, borderRadius: 9, backgroundColor: colors.raised },
+  textoCancelar: { color: colors.mutedStrong, fontWeight: '700' },
+  confirmar: { paddingVertical: 11, paddingHorizontal: 16, borderRadius: 9, backgroundColor: colors.accent },
+  peligro: { backgroundColor: colors.danger },
+  textoConfirmar: { color: colors.background, fontWeight: '800' },
 });
